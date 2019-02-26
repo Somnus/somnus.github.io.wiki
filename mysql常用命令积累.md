@@ -1,4 +1,4 @@
-##CREATE TABLE
+## CREATE TABLE
     /*一般创建*/
     CREATE [TEMPORARY] TABLE [IF NOT EXISTS] tbl_name
         (create_definition,...)
