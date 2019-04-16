@@ -20,4 +20,4 @@
 - 重构
 - 代码规范
 - 数据结构
-- [大话数据结构_第2章_算法](https://github.com/Somnus/somnus.github.io/wiki/第2章_算法)
+- [大话数据结构](https://github.com/Somnus/somnus.github.io/wiki/数据结构目录)
