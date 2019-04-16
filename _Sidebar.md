@@ -1,3 +1,4 @@
+- [数据结构](https://github.com/Somnus/somnus.github.io/wiki/数据结构)
 - 分布式数据库
 - MySql机制
 - Docker
@@ -19,4 +20,3 @@
 - TCP/HTTP协议
 - 重构
 - 代码规范
-- [数据结构](https://github.com/Somnus/somnus.github.io/wiki/menu_数据结构)
