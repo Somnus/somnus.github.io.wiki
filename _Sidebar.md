@@ -1,4 +1,5 @@
 - [数据结构](https://github.com/Somnus/somnus.github.io/wiki/数据结构)
+- [随意编程](https://github.com/Somnus/somnus.github.io/wiki/随意编程)
 - 分布式数据库
 - MySql机制
 - Docker
