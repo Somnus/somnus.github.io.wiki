@@ -1,4 +1,3 @@
-
     using Microsoft.EntityFrameworkCore;
     using Microsoft.Extensions.Caching.Memory;
     using System;
@@ -53,9 +52,7 @@
             public void Add<TEntity>(TEntity entity)
                 where TEntity : class, new()
             {
-                bool reesult = Enqueue(entity, CacheHandleEnum.ADD);
-                if (reesult)
-                    Context.Add(entity);
+                Context.Add(entity);
             }
 
             /// <summary>
@@ -80,7 +77,7 @@
             public void Remove<TEntity>(TEntity entity)
                 where TEntity : class, new()
             {
-                bool reesult = Enqueue(entity, CacheHandleEnum.DELETE);
+                bool reesult = Enqueue(entity);
                 if (reesult)
                     Context.Remove(entity);
             }
@@ -107,7 +104,7 @@
             public void Update<TEntity>(TEntity entity)
                 where TEntity : class, new()
             {
-                bool reesult = Enqueue(entity, CacheHandleEnum.UPDATE);
+                bool reesult = Enqueue(entity);
                 if (reesult)
                     Context.Update(entity);
             }
@@ -134,7 +131,7 @@
             public void Attach<TEntity>(TEntity entity)
                 where TEntity : class, new()
             {
-                bool reesult = Enqueue(entity, CacheHandleEnum.UPDATE);
+                bool reesult = Enqueue(entity);
                 if (reesult)
                     Context.Attach(entity);
             }
@@ -180,12 +177,12 @@
                 if (result == null)
                 {
                     result = Context.Find<TEntity>(key);
-                    var cacheEntity = GetCacheEntity(result, CacheHandleEnum.ADD);
+                    var cacheEntity = GetCacheEntity(result);
                     AddCache(cacheEntity);
                 }
                 else
                 {
-                    var cacheEntity = GetCacheEntity(result, CacheHandleEnum.UPDATE);
+                    var cacheEntity = GetCacheEntity(result);
                     UpdateCache(cacheEntity);
                 }
                 return result;
@@ -216,9 +213,9 @@
             /// </summary>
             /// <param name="model"></param>
             /// <param name="handleEnum"></param>
-            private bool Enqueue(object model, CacheHandleEnum handleEnum)
+            private bool Enqueue(object model)
             {
-                CacheEntity entity = GetCacheEntity(model, handleEnum);
+                CacheEntity entity = GetCacheEntity(model);
                 if (CacheQueue.TryPeek(out CacheEntity cacheEntity1))
                     return false;
                 else
@@ -238,34 +235,9 @@
                 bool check = false;
                 bool dequeue = CacheQueue.TryDequeue(out CacheEntity cacheEntity);
                 if (dequeue)
-                {
-                    switch (cacheEntity.Handle)
-                    {
-                        case CacheHandleEnum.ADD:
-                            check = AddCache(cacheEntity);
-                            break;
-
-                        case CacheHandleEnum.DELETE:
-                            check = RemoveCache(cacheEntity);
-                            break;
-
-                        case CacheHandleEnum.UPDATE:
-                            check = RemoveCache(cacheEntity);
-                            if (check)
-                                check = AddCache(cacheEntity);
-
-                            break;
-
-                        default:
-                            check = false;
-                            break;
-                    }
-                }
+                    check = RemoveCache(cacheEntity);
                 else
-                {
                     check = false;
-                    /*do nothing*/
-                }
                 return check;
             }
 
@@ -334,12 +306,11 @@
             /// <param name="model"></param>
             /// <param name="handleEnum"></param>
             /// <returns></returns>
-            private CacheEntity GetCacheEntity(object model, CacheHandleEnum handleEnum)
+            private CacheEntity GetCacheEntity(object model)
             {
                 var key = GetModelKey(model);
                 var entity = new CacheEntity()
                 {
-                    Handle = handleEnum,
                     Value = model,
                     key = key
                 };
@@ -385,37 +356,5 @@
             /// cache value
             /// </summary>
             public object Value { get; set; }
-
-            ///// <summary>
-            ///// The lifecycle of caching,seconds.
-            ///// </summary>
-            //public int ExpiryTime { get; set; }
-
-            /// <summary>
-            /// the method will be executed.
-            /// </summary>
-            public CacheHandleEnum Handle { get; set; }
-
-        }
-
-        /// <summary>
-        /// define the handle of cache
-        /// </summary>
-        public enum CacheHandleEnum
-        {
-            /// <summary>
-            /// add cache
-            /// </summary>
-            ADD = 1,
-
-            /// <summary>
-            /// delete cache
-            /// </summary>
-            DELETE = 2,
-
-            /// <summary>
-            /// update cache
-            /// </summary>
-            UPDATE = 3
         }
     }
