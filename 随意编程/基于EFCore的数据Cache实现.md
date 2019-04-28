@@ -28,7 +28,7 @@
             /// <summary>
             /// the time of cache's life cycle
             /// </summary>
-            private int ExpirtTime { get; set; } = 60;
+            private int ExpirtTime { get; set; } = 10;
 
             /// <summary>
             /// entity context.
@@ -36,7 +36,7 @@
             /// <param name="context">database context</param>
             /// <param name="cache">cache</param>
             /// <param name="expirtTime">expirt time,default 60 sencond.</param>
-            public DefaultContext(DbContext context, IMemoryCache cache, int expirtTime=60)
+            public DefaultContext(DbContext context, IMemoryCache cache, int expirtTime = 10)
             {
                 CacheQueue = new ConcurrentQueue<CacheEntity>();
                 Context = context;
@@ -51,7 +51,7 @@
             /// <typeparam name="TEntity"></typeparam>
             /// <param name="entity"></param>
             public void Add<TEntity>(TEntity entity)
-                where TEntity : class
+                where TEntity : class, new()
             {
                 bool reesult = Enqueue(entity, CacheHandleEnum.ADD);
                 if (reesult)
@@ -65,7 +65,7 @@
             /// <typeparam name="TEntity"></typeparam>
             /// <param name="entities"></param>
             public void AddRange<TEntity>(params TEntity[] entities)
-                where TEntity : class
+                where TEntity : class, new()
             {
                 foreach (var item in entities)
                     Add(item);
@@ -78,7 +78,7 @@
             /// <typeparam name="TEntity"></typeparam>
             /// <param name="entity"></param>
             public void Remove<TEntity>(TEntity entity)
-                where TEntity : class
+                where TEntity : class, new()
             {
                 bool reesult = Enqueue(entity, CacheHandleEnum.DELETE);
                 if (reesult)
@@ -92,7 +92,7 @@
             /// <typeparam name="TEntity"></typeparam>
             /// <param name="entities"></param>
             public void RemoveRange<TEntity>(params TEntity[] entities)
-                where TEntity : class
+                where TEntity : class, new()
             {
                 foreach (var item in entities)
                     Remove(item);
@@ -105,7 +105,7 @@
             /// <typeparam name="TEntity"></typeparam>
             /// <param name="entity"></param>
             public void Update<TEntity>(TEntity entity)
-                where TEntity : class
+                where TEntity : class, new()
             {
                 bool reesult = Enqueue(entity, CacheHandleEnum.UPDATE);
                 if (reesult)
@@ -119,7 +119,7 @@
             /// <typeparam name="TEntity"></typeparam>
             /// <param name="entities"></param>
             public void UpdateRange<TEntity>(params TEntity[] entities)
-                where TEntity : class
+                where TEntity : class, new()
             {
                 foreach (var item in entities)
                     Update(item);
@@ -132,7 +132,7 @@
             /// <typeparam name="TEntity"></typeparam>
             /// <param name="entities"></param>
             public void Attach<TEntity>(TEntity entity)
-                where TEntity : class
+                where TEntity : class, new()
             {
                 bool reesult = Enqueue(entity, CacheHandleEnum.UPDATE);
                 if (reesult)
@@ -146,7 +146,7 @@
             /// <typeparam name="TEntity"></typeparam>
             /// <param name="entities"></param>
             public void AttachRange<TEntity>(params TEntity[] entities)
-                where TEntity : class
+                where TEntity : class, new()
             {
                 foreach (var item in entities)
                     Attach(item);
@@ -174,13 +174,20 @@
             /// <param name="key"></param>
             /// <returns></returns>
             public TEntity Get<TEntity>(string key)
-                where TEntity : class
+                where TEntity : class, new()
             {
-                var result = GetCache<TEntity>();
+                var result = GetCache<TEntity>(key);
                 if (result == null)
+                {
                     result = Context.Find<TEntity>(key);
-                /*if add it to the cache before back the query result?*/
-                Enqueue(result, CacheHandleEnum.ADD);
+                    var cacheEntity = GetCacheEntity(result, CacheHandleEnum.ADD);
+                    AddCache(cacheEntity);
+                }
+                else
+                {
+                    var cacheEntity = GetCacheEntity(result, CacheHandleEnum.UPDATE);
+                    UpdateCache(cacheEntity);
+                }
                 return result;
             }
 
@@ -192,7 +199,7 @@
             /// <param name="keys"></param>
             /// <returns></returns>
             public List<TEntity> Get<TEntity>(string[] keys)
-            where TEntity : class
+            where TEntity : class, new()
             {
                 var result = new List<TEntity>();
                 foreach (var item in keys)
@@ -211,14 +218,7 @@
             /// <param name="handleEnum"></param>
             private bool Enqueue(object model, CacheHandleEnum handleEnum)
             {
-                var key = GetModelKey(model);
-                var entity = new CacheEntity()
-                {
-                    ExpiryTime = ExpirtTime,
-                    Handle = handleEnum,
-                    Value = model,
-                    key = key
-                };
+                CacheEntity entity = GetCacheEntity(model, handleEnum);
                 if (CacheQueue.TryPeek(out CacheEntity cacheEntity1))
                     return false;
                 else
@@ -281,7 +281,7 @@
             private bool AddCache(CacheEntity cacheEntity)
             {
                 bool check;
-                Cache.Set(cacheEntity.key, cacheEntity.Value, new TimeSpan(0, 0, cacheEntity.ExpiryTime));
+                Cache.Set(cacheEntity.key, cacheEntity.Value, new TimeSpan(0, 0, ExpirtTime));
                 check = Cache.Get(cacheEntity.key) != null;
                 return check;
             }
@@ -317,10 +317,9 @@
             /// </summary>
             /// <typeparam name="TEntity"></typeparam>
             /// <returns></returns>
-            private TEntity GetCache<TEntity>()
-                where TEntity : class
+            private TEntity GetCache<TEntity>(string key)
+                where TEntity : class, new()
             {
-                string key = GetModelKey(default(TEntity));
                 Cache.TryGetValue(key, out object value);
                 return value as TEntity;
             }
@@ -328,6 +327,24 @@
             #endregion
 
             #region other
+
+            /// <summary>
+            /// get private cache entity.
+            /// </summary>
+            /// <param name="model"></param>
+            /// <param name="handleEnum"></param>
+            /// <returns></returns>
+            private CacheEntity GetCacheEntity(object model, CacheHandleEnum handleEnum)
+            {
+                var key = GetModelKey(model);
+                var entity = new CacheEntity()
+                {
+                    Handle = handleEnum,
+                    Value = model,
+                    key = key
+                };
+                return entity;
+            }
 
             /// <summary>
             /// get the key of a entity.
@@ -342,7 +359,7 @@
                 {
                     if (item.GetCustomAttributes(typeof(KeyAttribute), true).Length > 0)
                     {
-                        key = item.Name;
+                        key = item.GetValue(model).ToString();
                         break;
                     }
                 }
@@ -369,10 +386,10 @@
             /// </summary>
             public object Value { get; set; }
 
-            /// <summary>
-            /// The lifecycle of caching,seconds.
-            /// </summary>
-            public int ExpiryTime { get; set; }
+            ///// <summary>
+            ///// The lifecycle of caching,seconds.
+            ///// </summary>
+            //public int ExpiryTime { get; set; }
 
             /// <summary>
             /// the method will be executed.
