@@ -134,18 +134,14 @@
 
         public class DbDescriptionHelper
         {
-            public static string b { get; set; } = "Framework.Website.Models";
-            public static string c { get; set; } = @"C:\Users\fxy75\Downloads\pos3.0\Framework.Website.Models";
-
-            public static List<DbDescription> list { get; set; }
-
+            private static string b { get; set; } = "Framework.Website.Models";
+            private static string c { get; set; } = GetPath();
+            private static List<DbDescription> list { get; set; }
 
             public static string GetDescription(string table, string column = "")
             {
                 if (list == null || list.Count() == 0)
-                {
                     list = GetDescription();
-                }
 
                 if (!string.IsNullOrWhiteSpace(table))
                 {
@@ -162,7 +158,7 @@
                         if (x != null)
                         {
                             var y = x.Column;
-                            if (y.IsNotNull())
+                            if (y != null && y.Count > 0)
                             {
                                 var z = y.FirstOrDefault(p => p.Name == column);
                                 if (z != null)
@@ -176,67 +172,80 @@
                     return string.Empty;
             }
 
-            public static List<DbDescription> GetDescription()
+            private static List<DbDescription> GetDescription()
             {
-                var d = new List<DbDescription>();
+                var columnDscriptAllList = new List<DbDescription>();
 
-                var e = Assembly.Load(b);
-                var f = e?.GetTypes();
-                var g = f?
-                    .Where(t => t.IsClass
-                    && !t.IsGenericType
-                    && !t.IsAbstract
-                    && t.GetInterfaces().Any(m => m.GetGenericTypeDefinition() == typeof(IBaseModel<>))
-                    ).ToList();
-
-                foreach (var h in g)
+                var folder = new DirectoryInfo(c);
+                var files = folder.GetFiles("*.cs");
+                foreach (var item in files)
                 {
-                    var i = new DbDescription();
+                    DbDescription dbDescription = new DbDescription();
 
-                    var j = c + "\\" + h.Name + ".cs";
-                    var k = File.ReadAllText(j);
-                    k = k.Substring(k.IndexOf("{") + 1, k.LastIndexOf("}") - k.IndexOf("{") - 1).Replace("\n", "");
+                    var a = File.ReadAllText(item.FullName, Encoding.UTF8);
+                    var b = GetSubString2(a, "{", "}");
 
-                    var l = k.Substring(k.IndexOf(" {") + 2, k.LastIndexOf(" }") - k.IndexOf(" {") - 1).Replace("\n", "");
-                    string[] slipt = { "}\r" };
-                    var m = l.Split(slipt, StringSplitOptions.None).ToList();
-
-                    var n = new List<DbDescription>();
-                    foreach (var o in m)
+                    var columnDscriptList = new List<DbDescription>();
+                    var c = GetSubString2(b, "{", "}").Replace("\r", "");
+                    string[] slipt = { "public" };
+                    var d = c.Split(slipt, StringSplitOptions.None);
+                    for (int i = 0; i < d.Length - 1; i++)
                     {
-                        var p = o.Replace("///", "");
-
-                        var q = p.IndexOf("<summary>");
-                        var r = p.LastIndexOf("</summary>");
-
-                        var s = p.IndexOf("public");
-                        var t = p.IndexOf("{");
-
-                        var u = (q > 0 && r > 0) ? p.Substring(q + 9, r - q - 10).Replace("\r", "").Replace(" ", "") : "";
-                        var v = (s > 0 && t > 0) ? p.Substring(s, t - s).Split(' ')[2] : "";
-
-                        n.Add(new DbDescription()
-                        {
-                            Description = u,
-                            Name = v
-                        });
+                        columnDscriptList.Add(new DbDescription());
                     }
-
-                    var w = k.Substring(0, k.IndexOf("{\r") - 1);
-                    w = w.Replace("///", "");
-
-                    var x = w.IndexOf("<summary>");
-                    var y = w.LastIndexOf("</summary>");
-                    var z = (x > 0 && y > 0) ? w.Substring(x + 9, y - x - 10).Replace("\r", "").Replace(" ", "") : "";
-
-                    d.Add(new DbDescription()
+                    for (int i = 0; i < columnDscriptList.Count; i++)
                     {
-                        Name = h.Name,
-                        Description = z,
-                        Column = n
-                    });
+                        var x = d[i].IndexOf("<summary>");
+                        var y = d[i].LastIndexOf("</summary>");
+
+                        columnDscriptList[i].Name = d[i + 1].Split(' ')[2];
+                        columnDscriptList[i].Description = (x > 0 && y > 0) ? d[i].Substring(x + 9, y - x - 10).Replace("\r", "").Replace(" ", "").Replace("\n", "").Replace(@"///", "") : "";
+                    }
+                    dbDescription.Column = columnDscriptList;
+
+                    var e = GetSubString1(b, "{");
+                    var f = GetSubString3(e, "class");
+                    dbDescription.Name = f.Split(' ')[1];
+
+                    var g = e.IndexOf("<summary>");
+                    var h = e.LastIndexOf("</summary>");
+                    dbDescription.Description = (g > 0 && h > 0) ? e.Substring(g + 9, h - g - 10).Replace("\r", "").Replace(" ", "").Replace("\n", "").Replace(@"///", "") : "";
+
+                    columnDscriptAllList.Add(dbDescription);
                 }
-                return d;
+                return columnDscriptAllList;
+            }
+            private static string GetSubString1(string str, string end)
+            {
+                var b = str.IndexOf(end);
+                var t = str.Substring(0, b - 1);
+                return t;
+            }
+            private static string GetSubString2(string str, string start, string end)
+            {
+                var a = str.IndexOf(start);
+                var b = str.LastIndexOf(end);
+                var t = str.Substring(a + 1, b - a - 1);
+                return t;
+            }
+            private static string GetSubString3(string str, string start)
+            {
+                var b = str.IndexOf(start);
+                var t = str.Substring(b, str.Length - b);
+                return t;
+            }
+
+            private static string GetPath()
+            {
+                string Delimiter = string.Empty;
+                var path = AppDomain.CurrentDomain.BaseDirectory;
+                var flag = path.IndexOf("/bin");
+                if (flag > 0)
+                    Delimiter = "/";//如果可以取到值，修改分割符
+                path = path.Substring(0, path.IndexOf(Delimiter + "bin"));
+                string parentPath = path.Substring(0, path.LastIndexOf(Delimiter));
+                parentPath = parentPath.Substring(0, parentPath.LastIndexOf("\\"));
+                return parentPath + "\\" + b;
             }
         }
 
